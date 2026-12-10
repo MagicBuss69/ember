@@ -705,16 +705,15 @@ const actions = {
         haptic("combo");
       }
       if (!reduced && ui.collapsingId === taskId) {
-        await waitMs(200);
+        await waitMs(150);
         if (ui.collapsingId === taskId) {
           const row = document.querySelector(`[data-row-id="${CSS.escape(taskId)}"]`);
           if (row) {
-            const height = Math.ceil(row.getBoundingClientRect().height);
             row.style.transform = "";
-            row.style.transition = "none";
-            row.style.setProperty("--quest-h", `${Math.max(height, 1)}px`);
-            row.classList.add("is-collapsing");
-            await waitMs(420);
+            row.style.transition = "";
+            row.classList.add("is-leaving");
+            document.querySelector(".done-drawer-slot.is-arriving")?.classList.add("is-shown");
+            await waitMs(300);
           }
         }
       }

@@ -111,6 +111,13 @@ function doneSlotKey({ date, weekday, slot, template }) {
   return `d|${date}|${slot}`;
 }
 
+function addQuestButton({ template, weekday, date, slot }) {
+  const addWhere = template
+    ? `data-weekday="${weekday}" data-slot="${slot}"`
+    : `data-date="${date}" data-slot="${slot}"`;
+  return `<button type="button" class="add" data-action="${template ? "add-template" : "add-task"}" ${addWhere}>${icon("plus")} Add a quest</button>`;
+}
+
 function doneDrawerRow({ doneKey, doneCount, expanded, allCleared }) {
   if (!doneCount) return "";
   const label = allCleared && !expanded ? "Section cleared" : `Done (${doneCount})`;
@@ -152,11 +159,13 @@ export function questRows({
       const titleHtml = `<span class="quest-head"><span class="quest-title">${esc(task.title)}</span>${penaltyBadge}${eventBadge}</span>`;
       if (readOnly) {
         return `
-          <div class="quest ${task.done ? "done" : ""} ${task.isEvent ? "is-event" : ""} is-readonly" data-row-id="${esc(task.id)}">
-            <span class="check static" aria-hidden="true"><i class="${task.done ? "is-done" : ""}"></i></span>
-            <div class="quest-body static">
-              ${titleHtml}
-              ${meta ? `<span class="quest-meta">${esc(meta)}</span>` : ""}
+          <div class="quest-shell" data-row-id="${esc(task.id)}">
+            <div class="quest ${task.done ? "done" : ""} ${task.isEvent ? "is-event" : ""} is-readonly">
+              <span class="check static" aria-hidden="true"><i class="${task.done ? "is-done" : ""}"></i></span>
+              <div class="quest-body static">
+                ${titleHtml}
+                ${meta ? `<span class="quest-meta">${esc(meta)}</span>` : ""}
+              </div>
             </div>
           </div>`;
       }
@@ -170,31 +179,30 @@ export function questRows({
       const grip = allowMove
         ? `<button type="button" class="grip" data-grip ${where} aria-label="Drag to move: ${esc(task.title)}">${icon("grip")}</button>`
         : "";
-      const rowAttrs = `data-row-id="${esc(task.id)}" ${allowMove ? `data-quest ${where}` : ""}`;
+      const questAttrs = allowMove ? `data-quest ${where}` : "";
       const noCheck = template || !canToggle;
       const toggled = justDoneId === task.id ? "just-toggled" : "";
       return `
-        <div class="quest ${task.done ? "done" : ""} ${task.isEvent ? "is-event" : ""} ${task.penaltyTag ? "is-penalty" : ""} ${noCheck ? "no-check" : ""} ${movable ? "reordering" : ""} ${toggled}" ${rowAttrs}>
-          ${check}
-          ${
-            locked
-              ? `<div class="quest-body static locked">${titleHtml}${meta ? `<span class="quest-meta">${esc(meta)}</span>` : ""}${xpBadge}</div>`
-              : `<button type="button" class="quest-body" data-action="${template ? "edit-template" : "edit-task"}" ${where}>
-            ${titleHtml}${xpBadge}
-            ${meta ? `<span class="quest-meta">${esc(meta)}</span>` : ""}
-          </button>`
-          }
-          ${grip}
+        <div class="quest-shell" data-row-id="${esc(task.id)}">
+          <div class="quest ${task.done ? "done" : ""} ${task.isEvent ? "is-event" : ""} ${task.penaltyTag ? "is-penalty" : ""} ${noCheck ? "no-check" : ""} ${movable ? "reordering" : ""} ${toggled}" ${questAttrs}>
+            ${check}
+            ${
+              locked
+                ? `<div class="quest-body static locked">${titleHtml}${meta ? `<span class="quest-meta">${esc(meta)}</span>` : ""}${xpBadge}</div>`
+                : `<button type="button" class="quest-body" data-action="${template ? "edit-template" : "edit-task"}" ${where}>
+              ${titleHtml}${xpBadge}
+              ${meta ? `<span class="quest-meta">${esc(meta)}</span>` : ""}
+            </button>`
+            }
+            ${grip}
+          </div>
         </div>`;
     })
     .join("");
   if (readOnly || !showAdd) return rows;
-  const addWhere = template
-    ? `data-weekday="${weekday}" data-slot="${slot}"`
-    : `data-date="${date}" data-slot="${slot}"`;
   return `
     ${rows}
-    <button type="button" class="add" data-action="${template ? "add-template" : "add-task"}" ${addWhere}>${icon("plus")} Add a quest</button>`;
+    ${addQuestButton({ template, weekday, date, slot })}`;
 }
 
 export function slotSection({
@@ -227,29 +235,31 @@ export function slotSection({
     ? items.filter((task) => !task.done || task.id === collapsingId)
     : items;
   const allCleared = hideDone && items.length > 0 && done === items.length;
-  const showDrawer = hideDone && doneItems.length > 0;
-  const onlyCleared = showDrawer && openItems.length === 0 && !doneExpanded;
+  const drawerArriving = Boolean(collapsingId) && doneItems.length === 0 && done > 0;
+  const showDrawer = hideDone && (doneItems.length > 0 || drawerArriving);
+  const onlyCleared = showDrawer && openItems.length === 0 && !doneExpanded && !drawerArriving;
 
   let cardInner = "";
   if (!items.length) {
     cardInner = `<p class="slot-empty">Nothing ${SLOT_LABEL[slot].toLowerCase()}.</p>`;
   } else if (onlyCleared) {
-    cardInner = doneDrawerRow({ doneKey, doneCount: doneItems.length, expanded: false, allCleared: true });
+    cardInner = doneDrawerRow({ doneKey, doneCount: done, expanded: false, allCleared: true });
   } else {
-  cardInner = questRows({
-    items: openItems,
-    date,
-    weekday,
-    slot,
-    template,
-    justDoneId,
-    movable,
-    reordering,
-    readOnly,
-    canToggle,
-    collapsingId,
-    questXp,
-  });
+    cardInner = questRows({
+      items: openItems,
+      date,
+      weekday,
+      slot,
+      template,
+      justDoneId,
+      movable,
+      reordering,
+      readOnly,
+      canToggle,
+      collapsingId,
+      showAdd: false,
+      questXp,
+    });
     if (doneExpanded && doneItems.length) {
       cardInner += `<div class="done-list">`;
       cardInner += questRows({
@@ -270,13 +280,17 @@ export function slotSection({
       cardInner += `</div>`;
     }
     if (showDrawer && !onlyCleared) {
-      cardInner += doneDrawerRow({
+      const drawer = doneDrawerRow({
         doneKey,
-        doneCount: doneItems.length,
+        doneCount: done,
         expanded: doneExpanded,
         allCleared: allCleared && openItems.length === 0,
       });
+      cardInner += drawerArriving
+        ? `<div class="done-drawer-slot is-arriving">${drawer}</div>`
+        : drawer;
     }
+    if (!readOnly) cardInner += addQuestButton({ template, weekday, date, slot });
   }
 
   return `
