@@ -599,7 +599,11 @@ async function commitWrapped(mutator, fx = {}) {
       if (notes.some((entry) => entry.delta > 0)) sfx("crystal");
     }
   }
-  if (messages.length) toast(messages.join("  "));
+  if (messages.length) {
+    const text = messages.join("  ");
+    if (ui.collapsingId) setTimeout(() => toast(text), 680);
+    else toast(text);
+  }
   if (level > prevLevel) {
     const paid = fresh.filter((entry) => entry.reason === "level" && entry.delta > 0).reduce((sum, entry) => sum + entry.delta, 0);
     clearTimeout(levelTimer);
@@ -658,7 +662,9 @@ const actions = {
   },
   async toggle(el) {
     const done = el.getAttribute("aria-pressed") !== "true";
-    const at = pointOf(el);
+    const rowBox = el.closest(".quest")?.getBoundingClientRect();
+    const box = rowBox || el.getBoundingClientRect();
+    const at = { x: box.left + box.width / 2, y: Math.max(12, box.top - 34) };
     const date = el.dataset.date;
     const taskId = el.dataset.id;
     const before = state;
@@ -672,6 +678,9 @@ const actions = {
       ui.comboCount = 0;
     }
     const questXp = questXpForLevel(levelFor(totalXp(state)));
+    // Keep the row on screen for the check, then the exit. Painting before this
+    // hides it into the done drawer and pops it back.
+    if (done && !reduced) ui.collapsingId = taskId;
     await commitAction(
       (current) => setTaskDone(current, el.dataset.date, el.dataset.slot, taskId, done, new Date()),
       {
@@ -695,18 +704,24 @@ const actions = {
         sfx("combo");
         haptic("combo");
       }
-      ui.collapsingId = taskId;
-      ui.keepScroll = true;
-      paint();
-      if (!reduced) {
-        await waitMs(160);
-        const row = document.querySelector(`[data-row-id="${taskId}"]`);
-        row?.classList.add("is-collapsing");
-        await waitMs(220);
+      if (!reduced && ui.collapsingId === taskId) {
+        await waitMs(150);
+        if (ui.collapsingId === taskId) {
+          const row = document.querySelector(`[data-row-id="${CSS.escape(taskId)}"]`);
+          if (row) {
+            row.style.transform = "";
+            row.style.transition = "";
+            row.classList.add("is-leaving");
+            document.querySelector(".done-drawer-slot.is-arriving")?.classList.add("is-shown");
+            await waitMs(300);
+          }
+        }
       }
-      ui.collapsingId = null;
-      ui.keepScroll = true;
-      paint();
+      if (ui.collapsingId === taskId) {
+        ui.collapsingId = null;
+        ui.keepScroll = true;
+        paint();
+      }
       ui.celebratedDays = ui.celebratedDays || new Set();
       if (dayJustFinished(before, state, date) && !ui.celebratedDays.has(date)) {
         ui.celebratedDays.add(date);
