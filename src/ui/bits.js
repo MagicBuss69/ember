@@ -150,10 +150,9 @@ export function questRows({
       const penaltyBadge = locked ? `<span class="event-pill penalty-pill">Must-do</span>` : "";
       const xpBadge = !task.done && questXp && !locked ? `<span class="xp-pill num">+${questXp} XP</span>` : "";
       const titleHtml = `<span class="quest-head"><span class="quest-title">${esc(task.title)}</span>${penaltyBadge}${eventBadge}</span>`;
-      const collapsing = collapsingId === task.id ? "is-collapsing" : "";
       if (readOnly) {
         return `
-          <div class="quest ${task.done ? "done" : ""} ${task.isEvent ? "is-event" : ""} is-readonly ${collapsing}" data-row-id="${esc(task.id)}">
+          <div class="quest ${task.done ? "done" : ""} ${task.isEvent ? "is-event" : ""} is-readonly" data-row-id="${esc(task.id)}">
             <span class="check static" aria-hidden="true"><i class="${task.done ? "is-done" : ""}"></i></span>
             <div class="quest-body static">
               ${titleHtml}
@@ -175,7 +174,7 @@ export function questRows({
       const noCheck = template || !canToggle;
       const toggled = justDoneId === task.id ? "just-toggled" : "";
       return `
-        <div class="quest ${task.done ? "done" : ""} ${task.isEvent ? "is-event" : ""} ${task.penaltyTag ? "is-penalty" : ""} ${noCheck ? "no-check" : ""} ${movable ? "reordering" : ""} ${toggled} ${collapsing}" ${rowAttrs}>
+        <div class="quest ${task.done ? "done" : ""} ${task.isEvent ? "is-event" : ""} ${task.penaltyTag ? "is-penalty" : ""} ${noCheck ? "no-check" : ""} ${movable ? "reordering" : ""} ${toggled}" ${rowAttrs}>
           ${check}
           ${
             locked
